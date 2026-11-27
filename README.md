@@ -1,24 +1,260 @@
-# Husky_dev CDN
+<div align="center">
 
-## Deployment
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=34&duration=3000&pause=800&color=38BDF8&center=true&vCenter=true&width=700&lines=Husky_dev+CDN;Upload+files.+Get+a+link.;Temporary+or+permanent." alt="Husky_dev CDN" />
 
-1. Configure `MONGODB_URI` (and optionally `MONGODB_DB`) for MongoDB Atlas.
-2. Set `PUBLIC_BASE_URL=https://cdn.huskydev.space` and `SESSION_SECRET` to a random secret with at least 32 characters.
-3. Configure SMTP credentials: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and optionally `SMTP_FROM` and `SMTP_SECURE`. Set `ADMIN_EMAIL=alfredojoseamaya4580@gmail.com` in Vercel; this is the inbox for admin sign-in and usage alerts. The admin signs in with a one-time email link that expires after 15 minutes. SMTP must be working for sign-in and usage alerts.
-4. Optionally configure `PAYMENT_INSTRUCTIONS` with the manual $5 payment details users should follow.
-5. Add `R2_ACCOUNT_ID=d321779fc92cf0ac2d2787f728dc83d1`, `R2_BUCKET=cdnhusky`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`, and `R2_GATEWAY_URL` to Vercel. Set the last two to the same Worker custom domain, for example `https://files.huskydev.space`. The S3 API endpoint is `https://d321779fc92cf0ac2d2787f728dc83d1.r2.cloudflarestorage.com`; the app uses region `auto`. The direct single-PUT upload default is 5 GB (`MAX_R2_UPLOAD_SIZE` can lower it); files larger than 5 GB need an R2 multipart-upload flow.
-6. Configure `CRON_SECRET` as a long random secret. Vercel sends it as a Bearer token to the daily `/api/cleanup` Cron Job in `vercel.json`.
-7. In Vercel, add `cdn.huskydev.space` under **Project → Settings → Domains**. Add the exact DNS record Vercel shows at the DNS provider for `huskydev.space`; do not point this hostname at R2 or the Worker.
-8. Deploy the project. Local `.env` values are loaded by dotenv; do not commit secrets.
+**Free temporary file hosting and a $5/month permanent storage plan, powered by Cloudflare R2.**
 
-`R2_PUBLIC_URL` must be the custom domain served by the Cloudflare Worker described below, for example `https://files.huskydev.space`. It must not be a direct public R2 or `r2.dev` URL once download limits are enabled.
+<br/>
 
-### Deploy the R2 download gateway
+[![Website](https://img.shields.io/badge/🌐_Live_site-cdn.huskydev.space-38BDF8?style=for-the-badge)](https://cdn.huskydev.space)
+[![Files](https://img.shields.io/badge/📁_Files-files.huskydev.space-F38020?style=for-the-badge)](https://files.huskydev.space)
+[![Account](https://img.shields.io/badge/👤_Account-/account-8B5CF6?style=for-the-badge)](https://cdn.huskydev.space/account)
 
-The Worker is required to count public R2 reads and enforce the per-IP and monthly download limits. Deploy it before changing `R2_PUBLIC_URL`:
+[![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Express](https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com)
+[![MongoDB](https://img.shields.io/badge/MongoDB_Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://www.mongodb.com/atlas)
+[![Cloudflare R2](https://img.shields.io/badge/Cloudflare_R2-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/r2/)
+[![Cloudflare Workers](https://img.shields.io/badge/Workers-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://developers.cloudflare.com/workers/)
+[![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com)
+[![EJS](https://img.shields.io/badge/EJS-B4CA65?style=flat-square&logo=ejs&logoColor=black)](https://ejs.co)
+![Max file](https://img.shields.io/badge/max_file-5_GB-blue?style=flat-square)
+![Quota](https://img.shields.io/badge/account_quota-100_GB-blue?style=flat-square)
+![Port](https://img.shields.io/badge/dev_port-7001-lightgrey?style=flat-square)
 
-1. Edit `workers/r2-gateway/wrangler.toml`: confirm `bucket_name = "cdnhusky"` and `APP_USAGE_URL = "https://cdn.huskydev.space/api/r2/usage-event"`. In **R2 → cdnhusky → Metrics/Analytics**, read the current month's Class B count and replace `CLASS_B_BASELINE` and `CLASS_B_BASELINE_MONTH` in the TOML with that count and current `YYYY-MM`. Before the app's first request initializes its counter, set the Vercel variables `R2_CLASS_A_BASELINE`, `R2_CLASS_A_BASELINE_MONTH`, and `R2_UNTRACKED_STORAGE_BYTES` to the current Class A count, current month, and existing R2 bytes not represented in MongoDB, respectively.
-2. Generate one long random `R2_USAGE_WEBHOOK_SECRET`. Add it as a **Production** environment variable in Vercel and set the same value as a Worker secret, then deploy:
+[**Website**](https://cdn.huskydev.space) ·
+[**Plans**](#-plans) ·
+[**How it works**](#-how-it-works) ·
+[**API**](#-api) ·
+[**Self-host**](#-self-hosting) ·
+[**FAQ**](#-faq)
+
+</div>
+
+---
+
+## 📌 What is Husky_dev CDN?
+
+Husky_dev CDN is a small CDN built by **Husky_dev** where anyone can upload a file and instantly get a public link on [`files.huskydev.space`](https://files.huskydev.space).
+
+- 🆓 **No account needed** for temporary uploads (30 minutes up to 1 year).
+- ♾️ **Permanent storage** for **$5 USD / month** with an account.
+- 🔑 **API keys** for scripts, bots, ShareX-style tools and apps.
+- 🔤 **Your filename is preserved** in the URL, including spaces and Unicode.
+- 🛡️ **Protected by a Cloudflare Worker** that rate-limits downloads and rejects expired files.
+
+---
+
+## 🔗 Quick links
+
+| What | Link |
+|---|---|
+| 🌐 Upload page | [cdn.huskydev.space](https://cdn.huskydev.space) |
+| 👤 Account & API keys | [cdn.huskydev.space/account](https://cdn.huskydev.space/account) |
+| 🛠️ Admin panel | [cdn.huskydev.space/admin](https://cdn.huskydev.space/admin) |
+| 📁 File gateway | [files.huskydev.space](https://files.huskydev.space) |
+| ☁️ Cloudflare R2 docs | [developers.cloudflare.com/r2](https://developers.cloudflare.com/r2/) |
+| ⚙️ Wrangler docs | [developers.cloudflare.com/workers/wrangler](https://developers.cloudflare.com/workers/wrangler/) |
+| ▲ Vercel docs | [vercel.com/docs](https://vercel.com/docs) |
+
+---
+
+## 💳 Plans
+
+| | 🆓 **Temporary** | 💎 **Permanent** |
+|---|---|---|
+| **Price** | Free | **$5 USD / month** |
+| **Account** | Not required | Required |
+| **Lifetime** | `30m` `2h` `12h` `2d` `30d` `1y` | `never` (or any lifetime above) |
+| **Default lifetime** | `12h` | – |
+| **Max file size** | 5 GB | 5 GB |
+| **Storage quota** | – | 100 GB per account |
+| **API access** | Yes | Yes, with your API key |
+| **Payment** | – | Manual confirmation by the admin (no payment processor) |
+
+> If a permanent plan expires or is revoked, your existing permanent files are **kept**; only *new* permanent uploads are blocked.
+
+---
+
+## 🧭 How it works
+
+```mermaid
+flowchart LR
+    U([👤 You]) -->|1. request upload URL| A[cdn.huskydev.space<br/>Express on Vercel]
+    A <--> M[(MongoDB Atlas<br/>metadata)]
+    A -->|signed URL| U
+    U -->|2. PUT file| R[(Cloudflare R2<br/>cdnhusky)]
+    U -->|3. confirm| A
+    V([🌍 Anyone with the link]) -->|GET| W{{files.huskydev.space<br/>Cloudflare Worker}}
+    W -->|limits + expiry| R
+    W -.->|usage events| A
+    A -.->|alerts| E[✉️ SMTP]
+    C[⏰ Daily cron] -->|/api/cleanup| A
+```
+
+| Hostname | Served by | Role |
+|---|---|---|
+| `cdn.huskydev.space` | Vercel | Website, API, admin |
+| `files.huskydev.space` | Cloudflare Worker | Public downloads and rate limiting |
+
+---
+
+## 🔌 API
+
+Full upload in three calls. Base URL: `https://cdn.huskydev.space`
+
+### 1 · Ask for an upload URL
+
+```bash
+curl -X POST https://cdn.huskydev.space/api/presign \
+  -H "Content-Type: application/json" \
+  -d '{
+    "filename": "my video.mp4",
+    "contentType": "video/mp4",
+    "size": 10485760,
+    "expiresIn": "2d"
+  }'
+```
+
+Returns an `uploadUrl` and an `intentId`.
+
+### 2 · Upload the bytes straight to R2
+
+```bash
+curl -X PUT "<uploadUrl>" \
+  -H "Content-Type: video/mp4" \
+  --data-binary @"my video.mp4"
+```
+
+The URL is **size-bound** and **create-only**: it can't be replayed or used to overwrite.
+
+### 3 · Confirm and get your link
+
+```bash
+curl -X POST https://cdn.huskydev.space/api/files \
+  -H "Content-Type: application/json" \
+  -d '{ "intentId": "<intentId>" }'
+```
+
+Your file is now live at `https://files.huskydev.space/...`
+
+### Lifetimes
+
+| `expiresIn` | `30m` | `2h` | `12h` | `2d` | `30d` | `1y` | `never` |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Meaning | 30 minutes | 2 hours | 12 hours *(default)* | 2 days | 30 days | 1 year | 🔑 permanent plan only |
+
+### API keys
+
+Create one at **[/account](https://cdn.huskydev.space/account)**. It's shown **once**; you can rotate or revoke it later from the account page (or the admin can revoke it).
+
+### Legacy endpoints
+
+`POST /api/upload` and `GET /api/upload/to` upload through the server and are limited by Vercel's request size. Prefer the direct-to-R2 flow above for anything big.
+
+---
+
+## 📏 Limits
+
+| Per IP | 15 minutes | Per day |
+|---|:---:|:---:|
+| ⬆️ Uploads | 20 | 100 |
+| ⬇️ Downloads | 300 | 3,000 |
+
+| Safety cap | ⚠️ Alert | 🛑 Block |
+|---|---|---|
+| Storage | 9.0 GB | 9.5 GB |
+| Class A ops (estimated) | 900,000 | 950,000 |
+| Class B reads | 9 million | 9.5 million |
+
+- Files larger than **1 GB** trigger an admin email before the upload URL is issued.
+- Expired files are physically deleted by a **daily cron**, so removal can lag slightly.
+
+---
+
+## ❓ FAQ
+
+<details>
+<summary><b>Do I need an account to upload?</b></summary>
+
+No. Temporary uploads are public and anonymous. You only need an account for permanent storage.
+</details>
+
+<details>
+<summary><b>How do I pay for the permanent plan?</b></summary>
+
+Create an account at <a href="https://cdn.huskydev.space/account">/account</a>, request access and follow the payment instructions shown there. The admin confirms payments manually, then enables 30 days of permanent uploads.
+</details>
+
+<details>
+<summary><b>What happens when my plan expires?</b></summary>
+
+Your permanent files stay online. You just can't create new permanent uploads until you renew.
+</details>
+
+<details>
+<summary><b>Can I upload files bigger than 5 GB?</b></summary>
+
+Not yet. Direct uploads use a single PUT (5 GB max). Larger files would need an R2 multipart flow.
+</details>
+
+<details>
+<summary><b>Why did my link stop working?</b></summary>
+
+Temporary files expire after the lifetime you chose; the gateway rejects expired objects. You may also have hit a per-IP download limit.
+</details>
+
+---
+
+## 🏠 Self-hosting
+
+Want to run your own copy? Everything below uses this project's real hostnames as the example; swap in yours.
+
+### Local development
+
+```bash
+git clone https://github.com/<your-user>/<your-repo>.git
+cd <your-repo>
+npm install
+npm start
+```
+
+Minimum `.env`:
+
+```ini
+PUBLIC_BASE_URL=http://localhost:7001
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/
+SESSION_SECRET=<random, 32+ characters>
+```
+
+SMTP is required for the admin panel. In VS Code press `F5` and run **Husky_dev CDN (Express)**; don't use Live Server, since EJS needs the Express app.
+
+### Environment variables (Vercel → Production)
+
+| Variable | Value / description |
+|---|---|
+| `PUBLIC_BASE_URL` | `https://cdn.huskydev.space` |
+| `SESSION_SECRET` | Random secret, 32+ characters |
+| `MONGODB_URI` / `MONGODB_DB` | MongoDB Atlas connection (DB name optional) |
+| `ADMIN_EMAIL` | Inbox for admin sign-in and alerts |
+| `SMTP_HOST` `SMTP_PORT` `SMTP_USER` `SMTP_PASS` | SMTP credentials; `SMTP_FROM`, `SMTP_SECURE` optional |
+| `PAYMENT_INSTRUCTIONS` | Text shown for the manual $5 payment |
+| `R2_ACCOUNT_ID` | Your Cloudflare account ID |
+| `R2_BUCKET` | `cdnhusky` |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 token, **Object Read & Write**, scoped to the bucket |
+| `R2_PUBLIC_URL` | `https://files.huskydev.space` |
+| `R2_GATEWAY_URL` | `https://files.huskydev.space` |
+| `R2_USAGE_WEBHOOK_SECRET` | Same secret as the Worker's `USAGE_WEBHOOK_SECRET` |
+| `R2_CLASS_A_BASELINE` / `R2_CLASS_A_BASELINE_MONTH` | Current Class A count and `YYYY-MM` |
+| `R2_UNTRACKED_STORAGE_BYTES` | Existing R2 bytes not tracked in MongoDB |
+| `CRON_SECRET` | Long random secret for `/api/cleanup` |
+| `MAX_R2_UPLOAD_SIZE` / `MAX_FILE_SIZE` | Optional upload size limits |
+
+> Set the baseline variables **before** the app's first request.
+
+### Deploy the R2 gateway Worker
+
+1. In `workers/r2-gateway/wrangler.toml` confirm `bucket_name = "cdnhusky"` and `APP_USAGE_URL = "https://cdn.huskydev.space/api/r2/usage-event"`. Set `CLASS_B_BASELINE` and `CLASS_B_BASELINE_MONTH` from **R2 → cdnhusky → Metrics**.
+2. Deploy:
 
    ```powershell
    npx wrangler login
@@ -26,39 +262,16 @@ The Worker is required to count public R2 reads and enforce the per-IP and month
    npx wrangler deploy --config workers\r2-gateway\wrangler.toml
    ```
 
-3. In Cloudflare, make sure the `huskydev.space` zone is active and its DNS is managed by Cloudflare. Open the deployed Worker under **Workers & Pages → huskycdn-r2-gateway → Settings → Domains & Routes → Add → Custom Domain** and attach `files.huskydev.space`. Cloudflare provisions DNS/TLS. Keep `cdn.huskydev.space` assigned to Vercel. If `files.huskydev.space` is already attached directly to R2, remove that bucket custom-domain association before attaching it to the Worker. Disable public `r2.dev` access and do not share direct S3 endpoint URLs, or those URLs bypass download controls. If DNS is not on Cloudflare, do not change the live `cdn` record; use the assigned `workers.dev` hostname temporarily or migrate the zone's DNS deliberately before adding `files`.
-4. In Vercel **Project → Settings → Environment Variables**, set the Production variables below, save, then redeploy the app. Presigned uploads stay disabled until the Worker is available and the two URLs exactly match its custom domain.
+3. Attach `files.huskydev.space` as a **Custom Domain** on the Worker (**Workers & Pages → huskycdn-r2-gateway → Settings → Domains & Routes**). Keep `cdn.huskydev.space` on Vercel.
+4. Disable public `r2.dev` access and never share raw S3 URLs, as they bypass limits.
+5. Redeploy on Vercel. Uploads stay disabled until the Worker is reachable.
 
-| Vercel variable | Value |
-|---|---|
-| `PUBLIC_BASE_URL` | `https://cdn.huskydev.space` |
-| `ADMIN_EMAIL` | `alfredojoseamaya4580@gmail.com` |
-| `R2_ACCOUNT_ID` | `d321779fc92cf0ac2d2787f728dc83d1` |
-| `R2_BUCKET` | `cdnhusky` |
-| `R2_PUBLIC_URL` | `https://files.huskydev.space` |
-| `R2_GATEWAY_URL` | `https://files.huskydev.space` |
-| `R2_USAGE_WEBHOOK_SECRET` | The same long random secret stored in the Worker |
-| `R2_CLASS_A_BASELINE` | Current month's Class A operations from R2 analytics |
-| `R2_CLASS_A_BASELINE_MONTH` | Current month as `YYYY-MM` |
-| `R2_UNTRACKED_STORAGE_BYTES` | Existing R2 bytes not represented in MongoDB |
-
-Also set `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` using an R2 API token restricted to **Object Read & Write** for bucket `cdnhusky`. Keep these values private; do not put them in browser code or commit them. Configure the existing `MONGODB_URI`, `SESSION_SECRET`, `CRON_SECRET`, and `SMTP_*` variables in the same Vercel Production environment.
-
-The app sends an email at 9.0 GB of tracked R2 objects, 900,000 estimated Class A operations, and 9 million Worker-served Class B reads. It blocks new uploads at 9.5 GB or 950,000 estimated Class A operations, and the Worker blocks reads at 9.5 million Class B operations. Uploads are limited to 20 per IP per 15 minutes and 100 per IP per day; downloads are limited to 300 per IP per 15 minutes and 3,000 per IP per day. Files larger than 1 GB trigger an email before a signed upload URL is issued.
-
-Storage is tracked from this app's R2 file records, active upload reservations, and the one-time `R2_UNTRACKED_STORAGE_BYTES` baseline. Set that value before the app's first request initializes the counter. Class A is deliberately a conservative app-side estimate because direct, presigned R2 PUTs do not pass through the Worker; use Cloudflare analytics as the billing source of truth. The Worker count covers reads through its hostname. The R2 free storage allowance is billed as GB-months, so this 9.5 GB limit is a current-object-size safety cap, not an exact billing meter. Workers and Durable Objects have separate Cloudflare limits and may have separate charges.
-
-### Configure R2 CORS
-
-In the Cloudflare dashboard, open **R2 Object Storage → your bucket → Settings → CORS Policy → Edit CORS policy**. Apply a policy like this, replacing the origins with the exact production app URL and local/preview app URLs you use:
+### R2 CORS
 
 ```json
 [
   {
-    "AllowedOrigins": [
-      "https://cdn.huskydev.space",
-      "http://localhost:7001"
-    ],
+    "AllowedOrigins": ["https://cdn.huskydev.space", "http://localhost:7001"],
     "AllowedMethods": ["PUT", "GET", "HEAD"],
     "AllowedHeaders": ["Content-Type", "Content-Length", "If-None-Match", "x-amz-meta-cdn-expires-at"],
     "ExposeHeaders": ["ETag"],
@@ -67,39 +280,31 @@ In the Cloudflare dashboard, open **R2 Object Storage → your bucket → Settin
 ]
 ```
 
-Add the exact Vercel preview or tunnel origin when testing from one; avoid `*` in production.
+Avoid `*` in production.
 
-For local development, set `PUBLIC_BASE_URL=http://localhost:7001`, `MONGODB_URI`, and `SESSION_SECRET`. SMTP credentials are required for the admin panel; `ADMIN_EMAIL` is optional and defaults to the address above.
+---
 
-## Accounts and admin
+## 🛠️ Admin panel
 
-- Temporary website uploads are public and do not require an account. An account is only required for the $5/month permanent-storage plan. Public registration uses email and a password of at least 12 characters.
-- The admin panel is at `/admin`. The allowed admin email is `ADMIN_EMAIL` (set it to `alfredojoseamaya4580@gmail.com`); signing in requires SMTP access to that mailbox.
-- The dashboard lists recent accounts, payment requests, R2 usage, and files. The admin can approve a manual payment for 30 days, grant or revoke access, disable accounts, revoke API keys, delete files, and change a file's lifetime (including making it permanent).
-- The monthly permanent-storage permission costs **$5 USD** and is confirmed manually by the admin. There is no payment processor integration.
-- If permission expires or is revoked, existing permanent files are retained, but new permanent uploads are blocked.
-- Each account has a **100 GB** storage quota. Direct-to-R2 browser uploads default to the 5 GB single-PUT maximum (`MAX_R2_UPLOAD_SIZE`). The legacy server-side API remains limited by `MAX_FILE_SIZE` and Vercel's request limits.
+Available at [`/admin`](https://cdn.huskydev.space/admin) and protected by a **one-time email link** (valid 15 minutes). The admin can approve payments, grant or revoke access, disable accounts, revoke API keys, delete files, change lifetimes (including making a file permanent) and monitor R2 usage.
 
-## File lifetime and API
+---
 
-The website's direct-to-R2 flow preserves the uploaded filename (including spaces and Unicode) in the public R2 URL and file listings. It uses a unique internal ID so multiple uploads can have the same original filename:
+## 🔒 Security
 
-1. `POST /api/presign` with JSON fields `filename`, `contentType`, `size`, and optional `expiresIn`. The app enforces storage, monthly operation safety caps, and persistent IP upload limits before issuing the URL.
-2. Browser sends the file bytes with `PUT` to the returned `uploadUrl`, which is size-bound and create-only to prevent overwrites/replays after the first successful upload.
-3. `POST /api/files` with the returned `intentId`; the server checks R2's actual size and content type and saves metadata to MongoDB. Object expiry is also signed into R2 metadata so the Worker can reject expired files.
+- Never commit `.env` or secrets.
+- Keep R2 keys server-side only and scoped to one bucket.
+- Use long random values for `SESSION_SECRET`, `CRON_SECRET` and `R2_USAGE_WEBHOOK_SECRET`.
+- Found a vulnerability? Use GitHub's **Security → Report a vulnerability**, not a public issue.
 
-Supported lifetimes are `30m`, `2h`, `12h`, `2d`, `30d`, `1y`, and `never`. Temporary uploads are public. Permanent uploads require an account with active permission; API clients use their account API key. The default lifetime is `12h`.
+---
 
-- `POST /api/upload` and `GET /api/upload/to` remain legacy server-side upload endpoints and are subject to Vercel request/function limits. Use the website's direct-to-R2 flow for larger files.
-- API keys are created in `/account`, shown once, and can be rotated or revoked from the account page or admin dashboard.
-- File bytes live in R2; MongoDB stores file metadata and short-lived upload intents. Expired objects are removed by the daily Cron Job, so physical deletion can be delayed until it runs.
-- Existing files in GridFS remain readable and manageable as legacy files.
+## 🤝 Contributing & license
 
-## Local development
+Issues and PRs are welcome. No license has been chosen yet; add a `LICENSE` file (e.g. MIT).
 
-```bash
-npm install
-npm start
-```
+<div align="center">
 
-In VS Code, start **Husky_dev CDN (Express)** from the Run and Debug panel (F5). This runs the Express app and opens its local URL (port 7001 by default). Do not use Live Server or open files under `views/` directly: static preview servers do not process EJS templates.
+Made with 🐺 by **Husky_dev** · [cdn.huskydev.space](https://cdn.huskydev.space)
+
+</div>
