@@ -11,6 +11,7 @@
   <main class="upload-area auth-area">
     <h1>Sign in</h1>
     <% if (error) { %><p class="form-message form-message--error"><%= error %></p><% } %>
+    <% if (reset) { %><p class="form-message">Your password has been changed. Sign in with your new password.</p><% } %>
     <form action="/login" method="post" class="auth-form">
       <input type="hidden" name="next" value="<%= next %>">
       <label for="email">Email</label>
@@ -19,6 +20,7 @@
       <input id="password" name="password" type="password" autocomplete="current-password" required>
       <button class="upload-btn" type="submit">Sign in</button>
     </form>
+    <p class="account-status"><a href="/forgot-password">Forgot your password?</a></p>
     <p class="account-status">No account? <a href="/register<%= next ? '?next=permanent' : '' %>">Create one</a></p>
     <p><a class="account-link" href="/">Back to home</a></p>
   </main>

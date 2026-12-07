@@ -119,7 +119,7 @@ let mailTransporter;
 
 function getMailTransporter() {
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    throw new Error('SMTP_HOST, SMTP_USER, and SMTP_PASS are required to send admin email.');
+    throw new Error('SMTP_HOST, SMTP_USER, and SMTP_PASS are required to send email.');
   }
   if (!mailTransporter) {
     const port = Number(process.env.SMTP_PORT || 587);
@@ -180,6 +180,7 @@ async function ensureAccountIndexes(db) {
         db.collection('users').createIndex({ apiKeyHash: 1 }, { sparse: true, unique: true }),
         db.collection('payment_requests').createIndex({ userId: 1, status: 1 }),
         db.collection('admin_login_tokens').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+        db.collection('password_reset_tokens').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
         db.collection('uploads.files').createIndex({ 'metadata.expiresAt': 1 }),
         db.collection('uploads.files').createIndex({ 'metadata.ownerId': 1, uploadDate: -1 }),
         db.collection('files').createIndex({ filename: 1 }, { unique: true }),
@@ -559,6 +560,7 @@ app.get('/login', (req, res) => {
   res.render('login.ejs', {
     error: null,
     next: req.query.next === 'permanent' ? 'permanent' : '',
+    reset: req.query.passwordReset === '1',
   });
 });
 
@@ -571,11 +573,120 @@ app.post('/login', requireSameOrigin, authRateLimit, async (req, res, next) => {
     await ensureAccountIndexes(db);
     const user = await db.collection('users').findOne({ email, disabled: { $ne: true } });
     if (!user || !(await verifyPassword(password, user.passwordHash))) {
-      return res.status(401).render('login.ejs', { error: 'Invalid email or password.', next });
+      return res.status(401).render('login.ejs', {
+        error: 'Invalid email or password.',
+        next,
+        reset: false,
+      });
     }
 
     await createSession(res, { role: 'user', userId: user._id.toString() });
     return res.redirect(getAuthReturnPath(next));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/forgot-password', (req, res) => {
+  res.render('forgot-password.ejs', { error: null, sent: false });
+});
+
+app.post('/forgot-password', requireSameOrigin, authRateLimit, async (req, res, next) => {
+  try {
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return res.status(400).render('forgot-password.ejs', {
+        error: 'Enter a valid email address.',
+        sent: false,
+      });
+    }
+
+    const transporter = getMailTransporter();
+    const db = await getDb();
+    await ensureAccountIndexes(db);
+    const user = await db.collection('users').findOne({ email, disabled: { $ne: true } });
+    if (user) {
+      const token = randomBytes(32).toString('hex');
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+      await db.collection('password_reset_tokens').insertOne({
+        tokenHash,
+        userId: user._id,
+        createdAt: new Date(),
+        expiresAt,
+      });
+      const resetUrl = `${PUBLIC_BASE_URL}/reset-password?token=${token}`;
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM || process.env.SMTP_USER,
+        to: user.email,
+        subject: 'Husky_dev CDN password reset',
+        text: `Use this one-time link to reset your password. It expires in 30 minutes:\n\n${resetUrl}`,
+      });
+    }
+
+    return res.render('forgot-password.ejs', { error: null, sent: true });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/reset-password', (req, res) => {
+  const rawToken = typeof req.query.token === 'string' ? req.query.token : '';
+  const token = /^[a-f0-9]{64}$/.test(rawToken) ? rawToken : '';
+  return res.render('reset-password.ejs', {
+    error: token ? null : 'Invalid or expired password reset link.',
+    token,
+  });
+});
+
+app.post('/reset-password', requireSameOrigin, authRateLimit, async (req, res, next) => {
+  try {
+    const token = typeof req.body.token === 'string' ? req.body.token : '';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      return res.status(400).render('reset-password.ejs', {
+        error: 'Invalid or expired password reset link.',
+        token: '',
+      });
+    }
+    if (password.length < 12 || password.length > 128) {
+      return res.status(400).render('reset-password.ejs', {
+        error: 'Password must be 12-128 characters.',
+        token,
+      });
+    }
+
+    const db = await getDb();
+    await ensureAccountIndexes(db);
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const result = await db.collection('password_reset_tokens').findOneAndDelete({
+      tokenHash,
+      expiresAt: { $gt: new Date() },
+    });
+    const resetToken = result && (result.value || result);
+    if (!resetToken) {
+      return res.status(400).render('reset-password.ejs', {
+        error: 'Invalid or expired password reset link.',
+        token: '',
+      });
+    }
+
+    const userUpdate = await db.collection('users').updateOne(
+      { _id: resetToken.userId, disabled: { $ne: true } },
+      { $set: { passwordHash: await hashPassword(password), passwordChangedAt: new Date() } }
+    );
+    if (userUpdate.modifiedCount !== 1) {
+      return res.status(400).render('reset-password.ejs', {
+        error: 'Invalid or expired password reset link.',
+        token: '',
+      });
+    }
+    await db.collection('password_reset_tokens').deleteMany({ userId: resetToken.userId });
+    await db.collection('sessions').deleteMany({
+      role: 'user',
+      userId: resetToken.userId.toString(),
+    });
+    return res.redirect('/login?passwordReset=1');
   } catch (error) {
     return next(error);
   }
@@ -1772,6 +1883,14 @@ app.get('/data/:filename', async (req, res) => {
 
     res.render('data.ejs', {
       filename: doc.originalFilename || doc.filename,
+      user: req.auth && req.auth.role === 'user' ? req.auth.user : null,
+      canManage: Boolean(
+        req.auth
+        && req.auth.role === 'user'
+        && doc.metadata
+        && doc.metadata.ownerId
+        && doc.metadata.ownerId.toString() === req.auth.user._id.toString()
+      ),
       type: doc.contentType,
       size: formatFileSize(doc.length),
       fileUrl: doc.key

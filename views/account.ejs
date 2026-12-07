@@ -70,10 +70,11 @@
 
     <section class="account-section">
       <h2>My files</h2>
+      <p class="account-status">Share a file using its link below, or delete it from here. Its expiration was fixed when it was uploaded.</p>
       <% if (files.length) { %>
         <div class="account-table-wrap">
           <table>
-            <thead><tr><th>File</th><th>Size</th><th>Expires</th><th>Actions</th></tr></thead>
+            <thead><tr><th>File / share link</th><th>Size</th><th>Expires</th><th>Actions</th></tr></thead>
             <tbody>
               <% files.forEach((file) => { %>
                 <tr>

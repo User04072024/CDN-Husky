@@ -34,6 +34,11 @@
     <h1>Husky_dev CDN | Hosting Media</h1>
     <% if (user) { %>
       <p class="account-status">Signed in as <b><%= user.email %></b> · <a href="/account">My account</a></p>
+    <% } else { %>
+      <p class="account-status account-actions">
+        <a href="/register">Create account</a>
+        <a href="/login">Sign in</a>
+      </p>
     <% } %>
     <h3>Drag & Drop files here</h3>
     <div class="upload-box">
@@ -57,6 +62,14 @@
             Permanent storage requires an active plan.
             <a href="/account?payment=required">Request access</a>.
           <% } %>
+        </p>
+        <p class="permanent-help">
+          <% if (user) { %>
+            Files uploaded now are saved to your account, where you can share or delete them.
+          <% } else { %>
+            Sign in or create an account before uploading if you want to manage the file later.
+          <% } %>
+          The selected expiration cannot be changed from your account.
         </p>
         <button id="upload" class="upload-btn" type="button">Choose File</button>
         <input type="file" name="file" id="input" style="display: none;">

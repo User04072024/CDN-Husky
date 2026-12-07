@@ -39,6 +39,18 @@
     </p>
     <button onclick="copyLink(this.dataset.link)" data-link="<%= fileUrl %>">Copy Link</button>
     <button onclick="window.open(url, '_blank', 'noopener')">Open file</button>
+    <% if (canManage) { %>
+      <p class="account-status">You can delete this file or share its link again from your account. Its expiration stays unchanged.</p>
+      <p class="account-status"><a href="/account">Manage your account files</a></p>
+    <% } else if (user) { %>
+      <p class="account-status">Only files uploaded while signed in to this account can be managed from your account. This file's expiration stays unchanged.</p>
+    <% } else { %>
+      <p class="account-status">Sign in before uploading to manage a file later: your account lets you delete it or share its link again. Its expiration stays unchanged.</p>
+      <p class="account-status account-actions">
+        <a href="/register">Create account</a>
+        <a href="/login">Sign in</a>
+      </p>
+    <% } %>
   </div>
   <footer>
     &copy; 2026 Husky_dev CDN. All rights reserved. by <a href="https://github.com/Husky_dev"><b>Husky_dev</b></a>

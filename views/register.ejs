@@ -10,7 +10,7 @@
 <body>
   <main class="upload-area auth-area">
     <h1>Create account</h1>
-    <p class="account-status">A free account is only needed for permanent storage.</p>
+    <p class="account-status">A free account also lets you manage your uploaded files: delete them or share their links again. Expiration is set when you upload and cannot be changed here.</p>
     <% if (error) { %><p class="form-message form-message--error"><%= error %></p><% } %>
     <form action="/register" method="post" class="auth-form">
       <input type="hidden" name="next" value="<%= next %>">

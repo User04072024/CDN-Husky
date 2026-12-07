@@ -48,7 +48,8 @@ Husky_dev CDN lets you upload a file and get a public link in seconds.
 | ⚡ **Direct uploads** | Files go straight to object storage via signed, single-use URLs. |
 | 🕒 **Flexible lifetimes** | From 30 minutes up to 1 year, or permanent. |
 | 🔐 **Passwordless admin** | One-time email sign-in link. |
-| 👤 **Accounts & API keys** | Rotatable keys, shown only once. |
+| 👤 **Accounts & API keys** | Rotatable keys, shown only once; manage account-owned files. |
+| 🔑 **Password recovery** | One-time reset link sent to the registered email. |
 | 📊 **Usage monitoring** | Automatic alerts and safety caps. |
 | 🧹 **Automatic cleanup** | Expired files are removed on a schedule. |
 
@@ -101,7 +102,7 @@ curl -X POST https://cdn.huskydev.space/api/files \
 
 <details>
 <summary><b>Do I need an account?</b></summary>
-Only for permanent storage. Temporary uploads are anonymous.
+Temporary uploads are anonymous. Sign in before uploading to manage a file later: account owners can share its link or delete it, but cannot change its selected expiration. Password reset links are sent to the registered email and expire after 30 minutes.
 </details>
 
 <details>
@@ -149,7 +150,7 @@ SESSION_SECRET=<random string, 32+ characters>
 | MongoDB | File metadata, accounts, upload intents |
 | S3-compatible storage (Cloudflare R2) | File bytes |
 | Cloudflare Worker (optional but recommended) | Download gateway with rate limiting |
-| SMTP provider | Admin sign-in links and alerts |
+| SMTP provider | Admin sign-in links, password resets, and alerts |
 
 Required variables are listed in `.env.example`. Never commit real values.
 
