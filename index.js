@@ -1262,6 +1262,24 @@ async function findStoredFile(db, filename) {
   return findFileDoc(await getBucket(), filename);
 }
 
+function getShortFilePath(fileId) {
+  const shortId = Buffer.from(fileId.toHexString(), 'hex').toString('base64url');
+  return `/f/${shortId}`;
+}
+
+function decodeShortFileId(shortId) {
+  if (typeof shortId !== 'string' || !/^[A-Za-z0-9_-]{16}$/.test(shortId)) return null;
+  const idBytes = Buffer.from(shortId, 'base64url');
+  if (idBytes.length !== 12 || idBytes.toString('base64url') !== shortId) return null;
+  return new ObjectId(idBytes);
+}
+
+async function findStoredFileById(db, fileId) {
+  const file = await db.collection('files').findOne({ _id: fileId });
+  if (file) return file;
+  return (await getBucket()).find({ _id: fileId }).limit(1).next();
+}
+
 async function getManagedFiles(db, { ownerId, page, pageSize }) {
   const skip = (page - 1) * pageSize;
   const ownerFilter = ownerId ? { 'metadata.ownerId': ownerId } : {};
@@ -1284,7 +1302,7 @@ async function getManagedFiles(db, { ownerId, page, pageSize }) {
   return {
     files: result ? result.files.map((file) => ({
       ...file,
-      downloadUrl: file.key ? getPublicUrl(file.key) : null,
+      downloadUrl: getShortFilePath(file._id),
     })) : [],
     total: result && result.total.length ? result.total[0].count : 0,
   };
@@ -1350,8 +1368,7 @@ async function deleteStoredFile(file) {
 
 async function saveUserFile(bucket, filename, buffer, contentType, expiresAt, user) {
   if (!user) {
-    await saveToGridFS(bucket, filename, buffer, contentType, expiresAt, null);
-    return;
+    return saveToGridFS(bucket, filename, buffer, contentType, expiresAt, null);
   }
 
   if (!(await reserveUserStorage(user, buffer.length))) {
@@ -1361,7 +1378,7 @@ async function saveUserFile(bucket, filename, buffer, contentType, expiresAt, us
   }
 
   try {
-    await saveToGridFS(bucket, filename, buffer, contentType, expiresAt, user._id);
+    return await saveToGridFS(bucket, filename, buffer, contentType, expiresAt, user._id);
   } catch (error) {
     await releaseUserStorage(user._id, buffer.length);
     throw error;
@@ -1683,6 +1700,7 @@ app.post('/api/files', requireSameOrigin, uploadRateLimit, async (req, res, next
             id: savedFile._id.toString(),
             filename: savedFile.originalFilename || savedFile.filename,
             url: savedFile.key ? getPublicUrl(savedFile.key) : savedFile.publicUrl,
+            shortUrl: `${PUBLIC_BASE_URL}${getShortFilePath(savedFile._id)}`,
             pageUrl: `/data/${savedFile._id}`,
           },
         });
@@ -1778,6 +1796,7 @@ app.post('/api/files', requireSameOrigin, uploadRateLimit, async (req, res, next
         id: saved.insertedId.toString(),
         filename: file.originalFilename,
         url: file.publicUrl,
+        shortUrl: `${PUBLIC_BASE_URL}${getShortFilePath(saved.insertedId)}`,
         pageUrl: `/data/${saved.insertedId}`,
       },
     });
@@ -1818,7 +1837,7 @@ app.post('/api/upload', enforceUploadIpLimits, legacyUploadMiddleware, uploadRat
     await deleteExpiredFiles(bucket);
     const name = await uniqueName(bucket, filename);
 
-    await saveUserFile(bucket, name, file.data, type, expiration.expiresAt, apiAuth.user);
+    const savedFile = await saveUserFile(bucket, name, file.data, type, expiration.expiresAt, apiAuth.user);
 
     res.status(200).json({
       creator: 'Husky_dev',
@@ -1826,6 +1845,7 @@ app.post('/api/upload', enforceUploadIpLimits, legacyUploadMiddleware, uploadRat
       message: 'File uploaded successfully',
       data: {
         url: `${PUBLIC_BASE_URL}/${name}`,
+        shortUrl: `${PUBLIC_BASE_URL}${getShortFilePath(savedFile.id)}`,
         type,
         size: formatFileSize(size),
         expiresAt: expiration.expiresAt ? expiration.expiresAt.toISOString() : null,
@@ -1888,7 +1908,7 @@ app.get('/api/upload/to', enforceUploadIpLimits, uploadRateLimit, async (req, re
     const bucket = await getBucket();
     await deleteExpiredFiles(bucket);
     const name = await uniqueName(bucket, sanitizeUploadFilename(filename));
-    await saveUserFile(bucket, name, buffer, contentType, expiration.expiresAt, apiAuth.user);
+    const savedFile = await saveUserFile(bucket, name, buffer, contentType, expiration.expiresAt, apiAuth.user);
 
     res.status(200).json({
       creator: 'Husky_dev',
@@ -1896,6 +1916,7 @@ app.get('/api/upload/to', enforceUploadIpLimits, uploadRateLimit, async (req, re
       message: 'File uploaded successfully',
       data: {
         url: `${PUBLIC_BASE_URL}/${name}`,
+        shortUrl: `${PUBLIC_BASE_URL}${getShortFilePath(savedFile.id)}`,
         type: contentType,
         size: formatFileSize(buffer.length),
         expiresAt: expiration.expiresAt ? expiration.expiresAt.toISOString() : null,
@@ -1911,6 +1932,35 @@ app.get('/api/upload/to', enforceUploadIpLimits, uploadRateLimit, async (req, re
 });
 
 // ---------- Halaman detail file ----------
+
+app.get('/f/:shortId', async (req, res, next) => {
+  const fileId = decodeShortFileId(req.params.shortId);
+  if (!fileId) return next();
+
+  try {
+    const db = await getDb();
+    const doc = await findStoredFileById(db, fileId);
+    if (!doc) return next();
+    if (isExpired(doc)) {
+      await deleteStoredFile(doc);
+      return res.redirect('/');
+    }
+
+    if (doc.key) return res.redirect(302, getPublicUrl(doc.key));
+
+    const bucket = await getBucket();
+    res.set('Content-Type', doc.contentType || 'application/octet-stream');
+    res.set(
+      'Cache-Control',
+      doc.metadata && doc.metadata.expiresAt
+        ? 'no-store'
+        : 'public, max-age=31536000, immutable'
+    );
+    return bucket.openDownloadStream(doc._id).pipe(res);
+  } catch (error) {
+    return next(error);
+  }
+});
 
 app.get('/data/:filename', async (req, res) => {
   try {
@@ -1939,6 +1989,7 @@ app.get('/data/:filename', async (req, res) => {
       fileUrl: doc.key
         ? getPublicUrl(doc.key)
         : doc.publicUrl || `${PUBLIC_BASE_URL}/${encodeURIComponent(doc.filename)}`,
+      shareUrl: `${PUBLIC_BASE_URL}${getShortFilePath(doc._id)}`,
       expiresAt: doc.metadata && doc.metadata.expiresAt
         ? doc.metadata.expiresAt.toISOString()
         : null,

@@ -38,7 +38,7 @@
     <p class="expiry-info">
       <%= expiresAt ? `${t('Expires:')} ${new Date(expiresAt).toLocaleString(locale === 'es' ? 'es-CO' : 'en-US')}` : t('This file is permanent.') %>
     </p>
-    <button onclick="copyLink(this.dataset.link)" data-link="<%= fileUrl %>"><%= t('Copy Link') %></button>
+    <button onclick="copyLink(this.dataset.link)" data-link="<%= shareUrl %>"><%= t('Copy Link') %></button>
     <button onclick="window.open(url, '_blank', 'noopener')"><%= t('Open file') %></button>
     <% if (canManage) { %>
       <p class="account-status"><%= t('You can delete this file or share its link again from your account. Its expiration stays unchanged.') %></p>
