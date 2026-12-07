@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="<%= locale %>">
 
 <head>
   <meta charset="UTF-8">
-  <title>Data | Husky_dev CDN</title>
+  <title><%= t('File Actions') %> | Husky_dev CDN</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description"
     content="Temporary file hosting by Husky_dev CDN.">
@@ -30,34 +30,54 @@
 </head>
 
 <body>
+  <%- include('partials/language-selector') %>
   <div class="upload-area" id="uploadArea">
-    <h1>File Actions</h1>
+    <h1><%= t('File Actions') %></h1>
     <p class="expiry-info"><%= filename %></p>
     <div id="filePreview"></div><br>
     <p class="expiry-info">
-      <%= expiresAt ? `Expires: ${expiresAt}` : 'This file is permanent.' %>
+      <%= expiresAt ? `${t('Expires:')} ${new Date(expiresAt).toLocaleString(locale === 'es' ? 'es-CO' : 'en-US')}` : t('This file is permanent.') %>
     </p>
-    <button onclick="copyLink(this.dataset.link)" data-link="<%= fileUrl %>">Copy Link</button>
-    <button onclick="window.open(url, '_blank', 'noopener')">Open file</button>
+    <button onclick="copyLink(this.dataset.link)" data-link="<%= fileUrl %>"><%= t('Copy Link') %></button>
+    <button onclick="window.open(url, '_blank', 'noopener')"><%= t('Open file') %></button>
     <% if (canManage) { %>
-      <p class="account-status">You can delete this file or share its link again from your account. Its expiration stays unchanged.</p>
-      <p class="account-status"><a href="/account">Manage your account files</a></p>
+      <p class="account-status"><%= t('You can delete this file or share its link again from your account. Its expiration stays unchanged.') %></p>
+      <p class="account-status"><a href="/account"><%= t('Manage your account files') %></a></p>
     <% } else if (user) { %>
-      <p class="account-status">Only files uploaded while signed in to this account can be managed from your account. This file's expiration stays unchanged.</p>
+      <p class="account-status"><%= t("Only files uploaded while signed in to this account can be managed from your account. This file's expiration stays unchanged.") %></p>
     <% } else { %>
-      <p class="account-status">Sign in before uploading to manage a file later: your account lets you delete it or share its link again. Its expiration stays unchanged.</p>
+      <p class="account-status"><%= t('Sign in before uploading to manage a file later: your account lets you delete it or share its link again. Its expiration stays unchanged.') %></p>
       <p class="account-status account-actions">
-        <a href="/register">Create account</a>
-        <a href="/login">Sign in</a>
+        <a href="/register"><%= t('Create account') %></a>
+        <a href="/login"><%= t('Sign in') %></a>
       </p>
     <% } %>
   </div>
   <footer>
-    &copy; 2026 Husky_dev CDN. All rights reserved. by <a href="https://github.com/Husky_dev"><b>Husky_dev</b></a>
+    &copy; 2026 Husky_dev CDN. <%= t('All rights reserved.') %> | <%= t('by') %> <a href="https://github.com/Husky_dev"><b>Husky_dev</b></a>
   </footer>
   <script>
     const url = <%- JSON.stringify(fileUrl) %>;
     const contentType = <%- JSON.stringify(type || 'application/octet-stream') %>;
+    window.dataMessages = <%- JSON.stringify({
+      copied: t('Link copied to clipboard.'),
+      copyManually: t('Copy this link manually: {link}'),
+      uploadedImage: t('Uploaded image preview'),
+      file: t('File'),
+      image: t('Image'),
+      video: t('Video'),
+      audio: t('Audio'),
+      pdf: t('PDF document'),
+      archive: t('Archive'),
+      document: t('Document'),
+      text: t('Text file'),
+      spreadsheet: t('Spreadsheet'),
+      presentation: t('Presentation'),
+      code: t('Code'),
+      data: t('Data file'),
+      app: t('Android app'),
+      application: t('Application'),
+    }) %>;
   </script>
   <script src="/assets/js/data.js"></script>
 </body>

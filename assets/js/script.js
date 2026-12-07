@@ -7,6 +7,11 @@ const permanentHelp = document.getElementById('permanent-help');
 const uploading = document.getElementById('uploading');
 const uploadStatus = document.getElementById('upload-status');
 const uploadProgress = document.getElementById('upload-progress');
+const messages = window.uploadMessages;
+
+function formatMessage(template, values) {
+  return template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match);
+}
 
 function getPermanentAccessPath() {
   if (uploadForm.dataset.authenticated !== 'true') return '/login?next=permanent';
@@ -24,12 +29,29 @@ function showUploadError(message) {
   uploadProgress.hidden = true;
 }
 
+async function readApiResponse(response, action) {
+  const body = await response.text();
+  let result;
+  try {
+    result = JSON.parse(body);
+  } catch {
+    throw new Error(
+      formatMessage(messages.prepareFailed, { action, status: response.status })
+    );
+  }
+  if (!response.ok || !result.status) {
+    const reference = result.requestId ? formatMessage(messages.reference, { requestId: result.requestId }) : '';
+    throw new Error(`${result.message || formatMessage(messages.actionFailed, { action, status: response.status })}${reference}`);
+  }
+  return result;
+}
+
 async function uploadFile(file) {
   const contentType = file.type || 'application/octet-stream';
   uploading.style.display = 'block';
   uploadProgress.hidden = false;
   uploadProgress.value = 0;
-  uploadStatus.textContent = 'Preparing upload...';
+  uploadStatus.textContent = messages.preparing;
 
   try {
     const presignResponse = await fetch('/api/presign', {
@@ -42,10 +64,7 @@ async function uploadFile(file) {
         expiresIn: expirationSelect.value,
       }),
     });
-    const presignResult = await presignResponse.json();
-    if (!presignResponse.ok || !presignResult.status) {
-      throw new Error(presignResult.message || 'Could not prepare the upload.');
-    }
+    const presignResult = await readApiResponse(presignResponse, messages.prepareAction);
 
     await new Promise((resolve, reject) => {
       const request = new XMLHttpRequest();
@@ -57,35 +76,45 @@ async function uploadFile(file) {
         if (!event.lengthComputable) return;
         const percent = Math.round((event.loaded / event.total) * 100);
         uploadProgress.value = percent;
-        uploadStatus.textContent = `Uploading to storage... ${percent}%`;
+        uploadStatus.textContent = formatMessage(messages.uploading, { percent });
       });
       request.addEventListener('load', () => {
         if (request.status >= 200 && request.status < 300) {
           resolve();
-        } else if (request.status === 412) {
-          resolve();
         } else {
-          reject(new Error(`Storage upload failed (${request.status}). Check the bucket CORS settings.`));
+          let detail = '';
+          try {
+            const responseXml = new DOMParser().parseFromString(request.responseText, 'application/xml');
+            detail = responseXml.querySelector('Code')?.textContent
+              || responseXml.querySelector('Message')?.textContent
+              || '';
+          } catch {
+            detail = '';
+          }
+          reject(new Error(
+            detail
+              ? formatMessage(messages.rejectedWithDetail, { status: request.status, detail })
+              : formatMessage(messages.rejected, { status: request.status })
+          ));
         }
       });
-      request.addEventListener('error', () => reject(new Error('Network error while uploading to storage.')));
-      request.addEventListener('abort', () => reject(new Error('Upload was cancelled.')));
+      request.addEventListener('error', () => reject(new Error(
+        messages.networkError
+      )));
+      request.addEventListener('abort', () => reject(new Error(messages.cancelled)));
       request.send(file);
     });
 
-    uploadStatus.textContent = 'Saving file details...';
+    uploadStatus.textContent = messages.saving;
     const completeResponse = await fetch('/api/files', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ intentId: presignResult.data.intentId }),
     });
-    const completeResult = await completeResponse.json();
-    if (!completeResponse.ok || !completeResult.status) {
-      throw new Error(completeResult.message || 'Could not save file details.');
-    }
+    const completeResult = await readApiResponse(completeResponse, messages.saveAction);
     window.location.assign(completeResult.data.pageUrl);
   } catch (error) {
-    showUploadError(error.message || 'Upload failed. Please try again.');
+    showUploadError(error.message || messages.failed);
   }
 }
 

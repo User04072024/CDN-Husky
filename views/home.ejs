@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<%= locale %>">
 
 <head>
-  <title>Home | Husky_dev CDN</title>
+  <title><%= t('Home') %> | Husky_dev CDN</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description"
     content="Upload files to Husky_dev CDN with selectable expiration times or permanent storage.">
@@ -30,48 +30,49 @@
 </head>
 
 <body>
+  <%- include('partials/language-selector') %>
   <div class="upload-area" id="drop-area">
     <h1>Husky_dev CDN | Hosting Media</h1>
     <% if (user) { %>
-      <p class="account-status">Signed in as <b><%= user.email %></b> · <a href="/account">My account</a></p>
+      <p class="account-status"><%= t('Signed in as') %> <b><%= user.email %></b> · <a href="/account"><%= t('My account') %></a></p>
     <% } else { %>
       <p class="account-status account-actions">
-        <a href="/register">Create account</a>
-        <a href="/login">Sign in</a>
+        <a href="/register"><%= t('Create account') %></a>
+        <a href="/login"><%= t('Sign in') %></a>
       </p>
     <% } %>
-    <h3>Drag & Drop files here</h3>
+    <h3><%= t('Drag & Drop files here') %></h3>
     <div class="upload-box">
       <form
         data-authenticated="<%= user ? 'true' : 'false' %>"
         data-permanent-enabled="<%= canUploadPermanent ? 'true' : 'false' %>">
-        <label class="expiration-label" for="expiresIn">File lifetime</label>
+        <label class="expiration-label" for="expiresIn"><%= t('File lifetime') %></label>
         <select id="expiresIn" name="expiresIn" class="expiration-select">
           <% Object.entries(expirationOptions).forEach(([value, option]) => { %>
             <option value="<%= value %>" <%= value === selectedExpiration ? 'selected' : '' %>>
-              <%= value === 'never' ? '👑 Permanent — $5/month' : option.label %>
+              <%= value === 'never' ? `👑 ${t('Permanent — $5/month')}` : t(option.label) %>
             </option>
           <% }) %>
         </select>
         <p id="permanent-help" class="permanent-help" hidden>
           <% if (!user) { %>
-            Permanent storage requires an account and an active plan.
-            <a href="/login?next=permanent">Sign in</a> or
-            <a href="/register?next=permanent">create an account</a>.
+            <%= t('Permanent storage requires an account and an active plan.') %>
+            <a href="/login?next=permanent"><%= t('Sign in') %></a> <%= t('or') %>
+            <a href="/register?next=permanent"><%= t('Create account') %></a>.
           <% } else if (!canUploadPermanent) { %>
-            Permanent storage requires an active plan.
-            <a href="/account?payment=required">Request access</a>.
+            <%= t('Permanent storage requires an active plan.') %>
+            <a href="/account?payment=required"><%= t('Request access') %></a>.
           <% } %>
         </p>
         <p class="permanent-help">
           <% if (user) { %>
-            Files uploaded now are saved to your account, where you can share or delete them.
+            <%= t('Files uploaded now are saved to your account, where you can share or delete them.') %>
           <% } else { %>
-            Sign in or create an account before uploading if you want to manage the file later.
+            <%= t('Sign in or create an account before uploading if you want to manage the file later.') %>
           <% } %>
-          The selected expiration cannot be changed from your account.
+          <%= t('The selected expiration cannot be changed from your account.') %>
         </p>
-        <button id="upload" class="upload-btn" type="button">Choose File</button>
+        <button id="upload" class="upload-btn" type="button"><%= t('Choose File') %></button>
         <input type="file" name="file" id="input" style="display: none;">
       </form>
       <div id="uploading" class="uploading">
@@ -81,8 +82,25 @@
     </div>
   </div>
   <footer>
-    &copy; 2026 Husky_dev CDN. All rights reserved. | API <a href="/docs"><b>Docs</b></a>
+    &copy; 2026 Husky_dev CDN. <%= t('All rights reserved.') %> | <%= t('API') %> <a href="/docs"><b><%= t('API Docs') %></b></a>
   </footer>
+  <script>
+    window.uploadMessages = <%- JSON.stringify({
+      preparing: t('Preparing upload...'),
+      uploading: t('Uploading to storage... {percent}%'),
+      saving: t('Saving file details...'),
+      prepareAction: t('Could not prepare the upload'),
+      saveAction: t('Could not save file details'),
+      prepareFailed: t('{action} failed (HTTP {status}); the server returned a non-JSON response. Check Vercel Function Logs.'),
+      actionFailed: t('{action} failed (HTTP {status}).'),
+      reference: t(' Reference: {requestId}.'),
+      rejectedWithDetail: t('R2 rejected the upload ({status}: {detail}). Check the R2 token and signed upload settings.'),
+      rejected: t('R2 rejected the upload (HTTP {status}). Check the R2 token, bucket, and signed upload settings.'),
+      networkError: t('The browser could not reach R2. Most often this is a bucket CORS issue: allow origin https://cdn.huskydev.space, method PUT, and headers Content-Type, If-None-Match, and x-amz-meta-cdn-expires-at.'),
+      cancelled: t('Upload was cancelled.'),
+      failed: t('Upload failed. Please try again.'),
+    }) %>;
+  </script>
   <script src="../assets/js/script.js"></script>
 </body>
 

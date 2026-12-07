@@ -1,4 +1,10 @@
 // `url` and `contentType` are defined in data.ejs before this file is loaded.
+const messages = window.dataMessages;
+
+function formatMessage(template, values) {
+  return template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match);
+}
+
 function copyLink(link) {
   const tempInput = document.createElement('textarea');
   tempInput.value = link;
@@ -10,13 +16,13 @@ function copyLink(link) {
   if (document.queryCommandSupported('copy')) {
     const notif = document.createElement('div');
     notif.className = 'notification';
-    notif.textContent = 'Link telah berhasil disalin ke clipboard.';
+    notif.textContent = messages.copied;
     document.body.appendChild(notif);
     setTimeout(() => {
       notif.style.display = 'none';
     }, 2000);
   } else {
-    alert('Salin link secara manual: ' + link);
+    alert(formatMessage(messages.copyManually, { link }));
   }
 }
 
@@ -32,7 +38,7 @@ function showTypeCard(icon, label) {
   const card = document.createElement('div');
   card.className = 'file-type-card';
   card.setAttribute('role', 'img');
-  card.setAttribute('aria-label', `${label} file`);
+  card.setAttribute('aria-label', `${label} ${messages.file}`);
 
   const symbol = document.createElement('span');
   symbol.className = 'file-type-icon';
@@ -49,15 +55,15 @@ function showTypeCard(icon, label) {
 if (mimeType.startsWith('image/') || imageExtensions.includes(extension)) {
   const image = document.createElement('img');
   image.src = url;
-  image.alt = 'Uploaded image preview';
+  image.alt = messages.uploadedImage;
   image.width = PREVIEW_WIDTH;
   image.addEventListener('error', () => {
     image.remove();
-    showTypeCard('🖼️', 'Image');
+    showTypeCard('🖼️', messages.image);
   }, { once: true });
   filePreview.appendChild(image);
 } else if (mimeType.startsWith('video/') || videoExtensions.includes(extension)) {
-  showTypeCard('▶', 'Video');
+  showTypeCard('▶', messages.video);
   const video = document.createElement('video');
   video.src = url;
   video.width = PREVIEW_WIDTH;
@@ -65,32 +71,32 @@ if (mimeType.startsWith('image/') || imageExtensions.includes(extension)) {
   video.preload = 'metadata';
   filePreview.appendChild(video);
 } else if (mimeType.startsWith('audio/') || audioExtensions.includes(extension)) {
-  showTypeCard('♫', 'Audio');
+  showTypeCard('♫', messages.audio);
   const audio = document.createElement('audio');
   audio.src = url;
   audio.controls = true;
   filePreview.appendChild(audio);
 } else {
   const types = {
-    pdf: ['📕', 'PDF document'],
-    zip: ['🗜', 'Archive'],
-    rar: ['🗜', 'Archive'],
-    '7z': ['🗜', 'Archive'],
-    gz: ['🗜', 'Archive'],
-    doc: ['📄', 'Document'],
-    docx: ['📄', 'Document'],
-    txt: ['📝', 'Text file'],
-    csv: ['📊', 'Spreadsheet'],
-    xls: ['📊', 'Spreadsheet'],
-    xlsx: ['📊', 'Spreadsheet'],
-    ppt: ['📽', 'Presentation'],
-    pptx: ['📽', 'Presentation'],
-    js: ['</>', 'Code'],
-    ts: ['</>', 'Code'],
-    py: ['</>', 'Code'],
-    json: ['{ }', 'Data file'],
-    apk: ['📦', 'Android app'],
-    exe: ['⚙', 'Application'],
+    pdf: ['📕', messages.pdf],
+    zip: ['🗜', messages.archive],
+    rar: ['🗜', messages.archive],
+    '7z': ['🗜', messages.archive],
+    gz: ['🗜', messages.archive],
+    doc: ['📄', messages.document],
+    docx: ['📄', messages.document],
+    txt: ['📝', messages.text],
+    csv: ['📊', messages.spreadsheet],
+    xls: ['📊', messages.spreadsheet],
+    xlsx: ['📊', messages.spreadsheet],
+    ppt: ['📽', messages.presentation],
+    pptx: ['📽', messages.presentation],
+    js: ['</>', messages.code],
+    ts: ['</>', messages.code],
+    py: ['</>', messages.code],
+    json: ['{ }', messages.data],
+    apk: ['📦', messages.app],
+    exe: ['⚙', messages.application],
   };
   const knownType = mimeType === 'application/pdf'
     ? 'pdf'
@@ -101,7 +107,7 @@ if (mimeType.startsWith('image/') || imageExtensions.includes(extension)) {
         : mimeType.includes('presentation')
           ? 'pptx'
           : '';
-  const fallback = knownType ? types[knownType] : ['📦', 'File'];
+  const fallback = knownType ? types[knownType] : ['📦', messages.file];
   const [icon, label] = types[extension] || fallback;
   showTypeCard(icon, label);
 }

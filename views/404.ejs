@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<%= locale %>">
 
 <head>
-  <title>ERROR | Husky_dev - CDN</title>
+  <title><%= t('ERROR | Husky_dev - CDN') %></title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10132f">
   <link rel="icon" type="image/x-icon" href="../assets/img/favicon.ico" />
@@ -96,10 +96,11 @@
 </head>
 
 <body>
+  <%- include('partials/language-selector') %>
   <main class="error-card">
     <h1 class="error-code">404</h1>
-    <p class="error-message">This page could not be found.</p>
-    <a class="home-link" href="/">Return to home</a>
+    <p class="error-message"><%= t('This page could not be found.') %></p>
+    <a class="home-link" href="/"><%= t('Return to home') %></a>
   </main>
 </body>
 

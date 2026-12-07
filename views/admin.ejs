@@ -1,53 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<%= locale %>">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10132f">
-  <title>Admin dashboard | Husky_dev CDN</title>
+  <title><%= t('Admin dashboard') %> | Husky_dev CDN</title>
   <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
+  <%- include('partials/language-selector') %>
   <header class="header">
-    <div class="header__logo">Husky_dev CDN · Admin</div>
+    <div class="header__logo">Husky_dev CDN · <%= t('Admin') %></div>
     <div class="admin-toolbar">
       <span><%= adminEmail %></span>
-      <form action="/logout" method="post"><button class="copy-btn" type="submit">Sign out</button></form>
+      <form action="/logout" method="post"><button class="copy-btn" type="submit"><%= t('Sign out') %></button></form>
     </div>
   </header>
 
   <main class="main admin-main">
     <section class="admin-section">
-      <h1 class="section__title">R2 usage guard</h1>
+      <h1 class="section__title"><%= t('R2 usage guard') %></h1>
       <p class="section__description">
-        Storage: <%= (r2Usage.storageBytes / 1e9).toFixed(2) %> / <%= (r2StorageLimitBytes / 1e9).toFixed(1) %> GB
-        · estimated Class A: <%= r2Usage.classAEstimate.toLocaleString() %> / <%= r2ClassALimit.toLocaleString() %>
-        · Worker Class B: <%= r2Usage.classB.toLocaleString() %> / <%= r2ClassBLimit.toLocaleString() %>
+        <%= t('Storage:') %> <%= (r2Usage.storageBytes / 1e9).toFixed(2) %> / <%= (r2StorageLimitBytes / 1e9).toFixed(1) %> GB
+        · <%= t('Estimated Class A:') %> <%= r2Usage.classAEstimate.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US') %> / <%= r2ClassALimit.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US') %>
+        · <%= t('Worker Class B:') %> <%= r2Usage.classB.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US') %> / <%= r2ClassBLimit.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US') %>
       </p>
       <p class="section__description">
-        Alerts start at 90%; new uploads and Worker-served downloads stop at 95%.
-        Class A is a conservative estimate based on authorized uploads.
+        <%= t('Alerts start at 90%; new uploads and Worker-served downloads stop at 95%. Class A is a conservative estimate based on authorized uploads.') %>
       </p>
     </section>
 
     <section class="admin-section">
-      <h1 class="section__title">Payment requests</h1>
+      <h1 class="section__title"><%= t('Payment requests') %></h1>
       <% if (requests.length) { %>
         <div class="admin-table-wrap">
           <table>
-            <thead><tr><th>Account</th><th>Amount</th><th>Requested</th><th>Actions</th></tr></thead>
+            <thead><tr><th><%= t('Account') %></th><th><%= t('Amount') %></th><th><%= t('Requested') %></th><th><%= t('Actions') %></th></tr></thead>
             <tbody>
               <% requests.forEach((request) => { %>
                 <tr>
                   <td><%= request.email %></td>
-                  <td>$<%= (request.amountCents / 100).toFixed(2) %> <%= request.currency %>/month</td>
-                  <td><%= request.createdAt.toISOString() %></td>
+                  <td>$<%= (request.amountCents / 100).toFixed(2) %> <%= request.currency %>/<%= t('month') %></td>
+                  <td><%= request.createdAt.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US') %></td>
                   <td class="admin-actions">
                     <form action="/admin/payment-requests/<%= request._id %>/approve" method="post">
-                      <button type="submit">Confirm payment · grant 30 days</button>
+                      <button type="submit"><%= t('Confirm payment · grant 30 days') %></button>
                     </form>
                     <form action="/admin/payment-requests/<%= request._id %>/reject" method="post">
-                      <button type="submit">Reject</button>
+                      <button type="submit"><%= t('Reject') %></button>
                     </form>
                   </td>
                 </tr>
@@ -55,43 +55,43 @@
             </tbody>
           </table>
         </div>
-      <% } else { %><p class="section__description">No pending payment requests.</p><% } %>
+      <% } else { %><p class="section__description"><%= t('No pending payment requests.') %></p><% } %>
       <% if (requestsPages > 1) { %>
-        <nav class="admin-pagination" aria-label="Payment request pages">
-          <% if (requestsPage > 1) { %><a href="/admin?requestsPage=<%= requestsPage - 1 %>">Previous requests</a><% } %>
-          <span>Page <%= requestsPage %> of <%= requestsPages %></span>
-          <% if (requestsPage < requestsPages) { %><a href="/admin?requestsPage=<%= requestsPage + 1 %>">Next requests</a><% } %>
+        <nav class="admin-pagination" aria-label="<%= t('Payment request pages') %>">
+          <% if (requestsPage > 1) { %><a href="/admin?requestsPage=<%= requestsPage - 1 %>"><%= t('Previous requests') %></a><% } %>
+          <span><%= t('Page') %> <%= requestsPage %> <%= t('of') %> <%= requestsPages %></span>
+          <% if (requestsPage < requestsPages) { %><a href="/admin?requestsPage=<%= requestsPage + 1 %>"><%= t('Next requests') %></a><% } %>
         </nav>
       <% } %>
     </section>
 
     <section class="admin-section">
-      <h2 class="section__title">Accounts</h2>
+      <h2 class="section__title"><%= t('Accounts') %></h2>
       <div class="admin-table-wrap">
         <table>
-          <thead><tr><th>Email</th><th>Created</th><th>Storage</th><th>Permission</th><th>API</th><th>Actions</th></tr></thead>
+          <thead><tr><th><%= t('Email') %></th><th><%= t('Created') %></th><th><%= t('Storage:') %></th><th><%= t('Permission') %></th><th><%= t('API') %></th><th><%= t('Actions') %></th></tr></thead>
           <tbody>
             <% users.forEach((user) => { %>
               <tr>
-                <td><%= user.email %><%= user.disabled ? ' · DISABLED' : '' %></td>
-                <td><%= user.createdAt.toISOString() %></td>
+                <td><%= user.email %><%= user.disabled ? ` · ${t('DISABLED')}` : '' %></td>
+                <td><%= user.createdAt.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US') %></td>
                 <td><%= ((user.storageBytes || 0) / (1024 * 1024 * 1024)).toFixed(2) %> / 100 GB</td>
-                <td><%= user.paidUntil && user.paidUntil > now ? `Active until ${user.paidUntil.toISOString()}` : 'Inactive' %></td>
-                <td><%= user.apiKeyPrefix ? `${user.apiKeyPrefix}…` : 'None' %></td>
+                <td><%= user.paidUntil && user.paidUntil > now ? `${t('Active until')} ${user.paidUntil.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US')}` : t('Inactive') %></td>
+                <td><%= user.apiKeyPrefix ? `${user.apiKeyPrefix}…` : t('None') %></td>
                 <td class="admin-actions">
                   <form action="/admin/users/<%= user._id %>/grant" method="post">
-                    <button type="submit">Grant 30 days</button>
+                    <button type="submit"><%= t('Grant 30 days') %></button>
                   </form>
                   <form action="/admin/users/<%= user._id %>/revoke" method="post">
-                    <button type="submit">Revoke permission</button>
+                    <button type="submit"><%= t('Revoke permission') %></button>
                   </form>
                   <% if (user.apiKeyPrefix) { %>
                     <form action="/admin/users/<%= user._id %>/api-key/revoke" method="post">
-                      <button type="submit">Revoke API key</button>
+                      <button type="submit"><%= t('Revoke API key') %></button>
                     </form>
                   <% } %>
                   <form action="/admin/users/<%= user._id %>/toggle-disabled" method="post">
-                    <button type="submit"><%= user.disabled ? 'Enable account' : 'Disable account' %></button>
+                    <button type="submit"><%= user.disabled ? t('Enable account') : t('Disable account') %></button>
                   </form>
                 </td>
               </tr>
@@ -100,40 +100,40 @@
         </table>
       </div>
       <% if (accountsPages > 1) { %>
-        <nav class="admin-pagination" aria-label="Account pages">
-          <% if (accountsPage > 1) { %><a href="/admin?accountsPage=<%= accountsPage - 1 %>">Previous accounts</a><% } %>
-          <span>Page <%= accountsPage %> of <%= accountsPages %></span>
-          <% if (accountsPage < accountsPages) { %><a href="/admin?accountsPage=<%= accountsPage + 1 %>">Next accounts</a><% } %>
+        <nav class="admin-pagination" aria-label="<%= t('Account pages') %>">
+          <% if (accountsPage > 1) { %><a href="/admin?accountsPage=<%= accountsPage - 1 %>"><%= t('Previous accounts') %></a><% } %>
+          <span><%= t('Page') %> <%= accountsPage %> <%= t('of') %> <%= accountsPages %></span>
+          <% if (accountsPage < accountsPages) { %><a href="/admin?accountsPage=<%= accountsPage + 1 %>"><%= t('Next accounts') %></a><% } %>
         </nav>
       <% } %>
     </section>
 
     <section class="admin-section">
-      <h2 class="section__title">Files</h2>
+      <h2 class="section__title"><%= t('Files') %></h2>
       <div class="admin-table-wrap">
         <table>
-          <thead><tr><th>Filename</th><th>Owner</th><th>Size</th><th>Uploaded</th><th>Expires</th><th>Actions</th></tr></thead>
+          <thead><tr><th><%= t('Filename') %></th><th><%= t('Owner') %></th><th><%= t('Size') %></th><th><%= t('Uploaded') %></th><th><%= t('Expires') %></th><th><%= t('Actions') %></th></tr></thead>
           <tbody>
             <% files.forEach((file) => { const ownerId = file.metadata && file.metadata.ownerId ? file.metadata.ownerId.toString() : ''; const owner = ownerById.get(ownerId); %>
               <tr>
                 <td><a href="<%= file.downloadUrl || `/${encodeURIComponent(file.filename)}` %>"><%= file.originalFilename || file.filename %></a></td>
-                <td><%= owner ? owner.email : 'Anonymous / legacy' %></td>
+                <td><%= owner ? owner.email : t('Anonymous / legacy') %></td>
                 <td><%= formatFileSize(file.length) %></td>
-                <td><%= file.uploadDate.toISOString() %></td>
-                <td><%= file.metadata && file.metadata.expiresAt ? file.metadata.expiresAt.toISOString() : 'Permanent' %></td>
+                <td><%= file.uploadDate.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US') %></td>
+                <td><%= file.metadata && file.metadata.expiresAt ? file.metadata.expiresAt.toLocaleString(locale === 'es' ? 'es-CO' : 'en-US') : t('Permanent') %></td>
                 <td>
                   <form action="/admin/files/<%= file._id %>/expiration" method="post">
-                    <label class="sr-only" for="lifetime-<%= file._id %>">Change lifetime for <%= file.originalFilename || file.filename %></label>
+                    <label class="sr-only" for="lifetime-<%= file._id %>"><%= t('Change lifetime for') %> <%= file.originalFilename || file.filename %></label>
                     <select id="lifetime-<%= file._id %>" name="expiresIn">
-                      <option value="" disabled selected>Choose lifetime...</option>
+                      <option value="" disabled selected><%= t('Choose lifetime...') %></option>
                       <% Object.entries(expirationOptions).forEach(([value, option]) => { %>
-                        <option value="<%= value %>"><%= option.label %></option>
+                        <option value="<%= value %>"><%= t(option.label) %></option>
                       <% }) %>
                     </select>
-                    <button type="submit">Set lifetime</button>
+                    <button type="submit"><%= t('Set lifetime') %></button>
                   </form>
-                  <form action="/admin/files/<%= file._id %>/delete" method="post" onsubmit="return confirm('Delete this file permanently?')">
-                    <button type="submit">Delete file</button>
+                  <form action="/admin/files/<%= file._id %>/delete" method="post" onsubmit="return confirm('<%= t('Delete this file permanently?') %>')">
+                    <button type="submit"><%= t('Delete file') %></button>
                   </form>
                 </td>
               </tr>
@@ -142,10 +142,10 @@
         </table>
       </div>
       <% if (filesPages > 1) { %>
-        <nav class="admin-pagination" aria-label="File pages">
-          <% if (filesPage > 1) { %><a href="/admin?filesPage=<%= filesPage - 1 %>">Previous files</a><% } %>
-          <span>Page <%= filesPage %> of <%= filesPages %></span>
-          <% if (filesPage < filesPages) { %><a href="/admin?filesPage=<%= filesPage + 1 %>">Next files</a><% } %>
+        <nav class="admin-pagination" aria-label="<%= t('File pages') %>">
+          <% if (filesPage > 1) { %><a href="/admin?filesPage=<%= filesPage - 1 %>"><%= t('Previous files') %></a><% } %>
+          <span><%= t('Page') %> <%= filesPage %> <%= t('of') %> <%= filesPages %></span>
+          <% if (filesPage < filesPages) { %><a href="/admin?filesPage=<%= filesPage + 1 %>"><%= t('Next files') %></a><% } %>
         </nav>
       <% } %>
     </section>

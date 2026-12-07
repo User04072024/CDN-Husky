@@ -17,6 +17,11 @@ const { rateLimit } = require('express-rate-limit');
 const { ObjectId } = require('mongodb');
 const { getBucket, getDb } = require('./lib/mongodb');
 const {
+  getLanguagePreference,
+  resolveLocale,
+  translate,
+} = require('./lib/i18n');
+const {
   createUploadUrl,
   deleteObject,
   getPublicUrl,
@@ -101,7 +106,43 @@ app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use(favicon(path.join(__dirname, 'assets', 'img', 'favicon.ico')));
 app.use(express.json({ limit: '16kb' }));
 app.use(express.urlencoded({ extended: false }));
+app.use((req, res, next) => {
+  const languagePreference = getLanguagePreference(req);
+  const locale = resolveLocale(req, languagePreference);
+  req.locale = locale;
+  req.t = (message, values) => translate(locale, message, values);
+  res.locals.locale = locale;
+  res.locals.t = req.t;
+  res.locals.languagePreference = languagePreference;
+  res.locals.languageReturnPath = req.originalUrl.startsWith('/')
+    && !req.originalUrl.startsWith('//')
+    && !req.originalUrl.includes('\\')
+    && !/[\r\n]/.test(req.originalUrl)
+    ? req.originalUrl
+    : '/';
+  return next();
+});
 app.use(sessionMiddleware());
+
+app.post('/language', requireSameOrigin, (req, res) => {
+  const preference = req.body.locale;
+  if (!['auto', 'en', 'es'].includes(preference)) {
+    return res.status(400).send(req.t('Choose a valid language.'));
+  }
+  const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL;
+  res.setHeader(
+    'Set-Cookie',
+    `site_locale=${preference}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${isProduction ? '; Secure' : ''}`
+  );
+  const returnTo = typeof req.body.returnTo === 'string'
+    && req.body.returnTo.startsWith('/')
+    && !req.body.returnTo.startsWith('//')
+    && !req.body.returnTo.includes('\\')
+    && !/[\r\n]/.test(req.body.returnTo)
+    ? req.body.returnTo
+    : '/';
+  return res.redirect(returnTo);
+});
 
 const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -160,14 +201,14 @@ function requireSameOrigin(req, res, next) {
   const referer = req.get('referer');
   try {
     if (origin && new URL(origin).origin !== PUBLIC_BASE_URL) {
-      return res.status(403).send('Cross-origin form submission rejected.');
+      return res.status(403).send(req.t('Cross-origin form submission rejected.'));
     }
     if (!origin && referer && new URL(referer).origin !== PUBLIC_BASE_URL) {
-      return res.status(403).send('Cross-origin form submission rejected.');
+      return res.status(403).send(req.t('Cross-origin form submission rejected.'));
     }
     return next();
   } catch (error) {
-    return res.status(403).send('Invalid request origin.');
+    return res.status(403).send(req.t('Invalid request origin.'));
   }
 }
 
@@ -519,10 +560,10 @@ app.post('/register', requireSameOrigin, authRateLimit, async (req, res, next) =
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     const next = req.body.next === 'permanent' ? 'permanent' : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-      return res.status(400).render('register.ejs', { error: 'Enter a valid email address.', next });
+      return res.status(400).render('register.ejs', { error: req.t('Enter a valid email address.'), next });
     }
     if (password.length < 12 || password.length > 128) {
-      return res.status(400).render('register.ejs', { error: 'Password must be 12-128 characters.', next });
+      return res.status(400).render('register.ejs', { error: req.t('Password must be 12-128 characters.'), next });
     }
 
     const db = await getDb();
@@ -530,7 +571,7 @@ app.post('/register', requireSameOrigin, authRateLimit, async (req, res, next) =
     const users = db.collection('users');
     if (await users.findOne({ email })) {
       return res.status(409).render('register.ejs', {
-        error: 'An account with that email already exists.',
+        error: req.t('An account with that email already exists.'),
         next,
       });
     }
@@ -548,7 +589,7 @@ app.post('/register', requireSameOrigin, authRateLimit, async (req, res, next) =
   } catch (error) {
     if (error.code === 11000) {
       return res.status(409).render('register.ejs', {
-        error: 'An account with that email already exists.',
+        error: req.t('An account with that email already exists.'),
         next: req.body.next === 'permanent' ? 'permanent' : '',
       });
     }
@@ -574,7 +615,7 @@ app.post('/login', requireSameOrigin, authRateLimit, async (req, res, next) => {
     const user = await db.collection('users').findOne({ email, disabled: { $ne: true } });
     if (!user || !(await verifyPassword(password, user.passwordHash))) {
       return res.status(401).render('login.ejs', {
-        error: 'Invalid email or password.',
+        error: req.t('Invalid email or password.'),
         next,
         reset: false,
       });
@@ -596,7 +637,7 @@ app.post('/forgot-password', requireSameOrigin, authRateLimit, async (req, res, 
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return res.status(400).render('forgot-password.ejs', {
-        error: 'Enter a valid email address.',
+        error: req.t('Enter a valid email address.'),
         sent: false,
       });
     }
@@ -634,7 +675,7 @@ app.get('/reset-password', (req, res) => {
   const rawToken = typeof req.query.token === 'string' ? req.query.token : '';
   const token = /^[a-f0-9]{64}$/.test(rawToken) ? rawToken : '';
   return res.render('reset-password.ejs', {
-    error: token ? null : 'Invalid or expired password reset link.',
+    error: token ? null : req.t('Invalid or expired password reset link.'),
     token,
   });
 });
@@ -645,13 +686,13 @@ app.post('/reset-password', requireSameOrigin, authRateLimit, async (req, res, n
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (!/^[a-f0-9]{64}$/.test(token)) {
       return res.status(400).render('reset-password.ejs', {
-        error: 'Invalid or expired password reset link.',
+        error: req.t('Invalid or expired password reset link.'),
         token: '',
       });
     }
     if (password.length < 12 || password.length > 128) {
       return res.status(400).render('reset-password.ejs', {
-        error: 'Password must be 12-128 characters.',
+        error: req.t('Password must be 12-128 characters.'),
         token,
       });
     }
@@ -666,7 +707,7 @@ app.post('/reset-password', requireSameOrigin, authRateLimit, async (req, res, n
     const resetToken = result && (result.value || result);
     if (!resetToken) {
       return res.status(400).render('reset-password.ejs', {
-        error: 'Invalid or expired password reset link.',
+        error: req.t('Invalid or expired password reset link.'),
         token: '',
       });
     }
@@ -677,7 +718,7 @@ app.post('/reset-password', requireSameOrigin, authRateLimit, async (req, res, n
     );
     if (userUpdate.modifiedCount !== 1) {
       return res.status(400).render('reset-password.ejs', {
-        error: 'Invalid or expired password reset link.',
+        error: req.t('Invalid or expired password reset link.'),
         token: '',
       });
     }
@@ -731,9 +772,9 @@ app.get('/account', requireUser, async (req, res, next) => {
     return await renderAccount(res, req.auth.user, {
       paymentRequested: req.query.payment === 'requested',
       error: req.query.quota === 'exceeded'
-        ? 'The account 100 GB storage limit has been reached.'
+        ? req.t('The account 100 GB storage limit has been reached.')
         : req.query.payment === 'required'
-          ? 'Permanent storage requires an active permission.'
+          ? req.t('Permanent storage requires an active permission.')
           : null,
       page: req.query.filesPage,
     });
@@ -798,7 +839,7 @@ app.post('/account/api-key/revoke', requireSameOrigin, requireUser, async (req, 
 
 app.post('/account/files/:id/delete', requireSameOrigin, requireUser, async (req, res, next) => {
   try {
-    if (!ObjectId.isValid(req.params.id)) return res.status(400).send('Invalid file ID.');
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).send(req.t('Invalid file ID.'));
     const db = await getDb();
     const file = await db.collection('files').findOne({
       _id: new ObjectId(req.params.id),
@@ -807,7 +848,7 @@ app.post('/account/files/:id/delete', requireSameOrigin, requireUser, async (req
       _id: new ObjectId(req.params.id),
       'metadata.ownerId': req.auth.user._id,
     }).limit(1).next();
-    if (!file) return res.status(404).send('File not found.');
+    if (!file) return res.status(404).send(req.t('File not found.'));
     await deleteStoredFile(file);
     return res.redirect('/account');
   } catch (error) {
@@ -825,7 +866,7 @@ app.post('/admin/login', requireSameOrigin, authRateLimit, async (req, res, next
     const submittedEmail = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
       return res.status(503).render('admin-login.ejs', {
-        error: 'Admin email and SMTP environment variables are not configured.',
+        error: req.t('Admin email and SMTP environment variables are not configured.'),
         sent: false,
         token: null,
       });
@@ -882,7 +923,7 @@ app.post('/admin/verify', requireSameOrigin, authRateLimit, async (req, res, nex
     const token = typeof req.body.token === 'string' ? req.body.token : '';
     if (!/^[a-f0-9]{64}$/.test(token)) {
       return res.status(400).render('admin-login.ejs', {
-        error: 'Invalid or expired sign-in link.',
+        error: req.t('Invalid or expired sign-in link.'),
         sent: false,
         token: null,
       });
@@ -895,7 +936,7 @@ app.post('/admin/verify', requireSameOrigin, authRateLimit, async (req, res, nex
     const loginToken = result && (result.value || result);
     if (!loginToken || loginToken.email !== ADMIN_EMAIL) {
       return res.status(400).render('admin-login.ejs', {
-        error: 'Invalid or expired sign-in link.',
+        error: req.t('Invalid or expired sign-in link.'),
         sent: false,
         token: null,
       });
@@ -1487,30 +1528,32 @@ app.post('/api/presign', requireSameOrigin, uploadRateLimit, enforceUploadIpLimi
     const size = req.body && req.body.size;
     const expiration = getExpiration(req.body && req.body.expiresIn);
     if (!filename || !isValidUploadContentType(contentType)) {
-      return res.status(400).json({ status: false, message: 'A valid filename and content type are required.' });
+      return res.status(400).json({ status: false, message: req.t('A valid filename and content type are required.') });
     }
     if (!Number.isSafeInteger(size) || size < 0 || size > MAX_R2_UPLOAD_SIZE || size > MAX_R2_SINGLE_PUT_SIZE) {
       return res.status(413).json({
         status: false,
-        message: `File size must be between 0 bytes and ${formatFileSize(MAX_R2_UPLOAD_SIZE)}.`,
+        message: req.t('File size must be between 0 bytes and {max}.', {
+          max: formatFileSize(MAX_R2_UPLOAD_SIZE),
+        }),
       });
     }
     if (!expiration) {
-      return res.status(400).json({ status: false, message: 'Invalid expiration option.' });
+      return res.status(400).json({ status: false, message: req.t('Invalid expiration option.') });
     }
 
     const identity = await resolveUploadIdentity(req);
-    if (identity.error) return res.status(identity.error.status).json({ status: false, message: identity.error.message });
+    if (identity.error) return res.status(identity.error.status).json({ status: false, message: req.t(identity.error.message) });
     const user = identity.user;
     if (expiration.option === 'never' && !user) {
-      return res.status(401).json({ status: false, message: 'Sign in to upload a permanent file.' });
+      return res.status(401).json({ status: false, message: req.t('Sign in to upload a permanent file.') });
     }
     if (expiration.option === 'never' && !isPaidPermissionActive(user)) {
-      return res.status(403).json({ status: false, message: 'Permanent storage permission is not active.' });
+      return res.status(403).json({ status: false, message: req.t('Permanent storage permission is not active.') });
     }
 
     if (user && !(await reserveUserStorage(user, size))) {
-      return res.status(413).json({ status: false, message: 'The account storage limit has been reached.' });
+      return res.status(413).json({ status: false, message: req.t('The account storage limit has been reached.') });
     }
     if (user) {
       reservedUserId = user._id;
@@ -1527,8 +1570,8 @@ app.post('/api/presign', requireSameOrigin, uploadRateLimit, enforceUploadIpLimi
         reservedUserId = null;
       }
       const message = reservation.reason === 'storage'
-        ? 'Uploads are paused because the R2 storage safety limit has been reached.'
-        : 'Uploads are paused because a monthly R2 operation safety limit has been reached.';
+        ? req.t('Uploads are paused because the R2 storage safety limit has been reached.')
+        : req.t('Uploads are paused because a monthly R2 operation safety limit has been reached.');
       return res.status(429).json({ status: false, message });
     }
     reservedR2Size = size;
@@ -1611,20 +1654,20 @@ app.post('/api/files', requireSameOrigin, uploadRateLimit, async (req, res, next
     const intentId = typeof req.body?.intentId === 'string' && ObjectId.isValid(req.body.intentId)
       ? new ObjectId(req.body.intentId)
       : null;
-    if (!intentId) return res.status(400).json({ status: false, message: 'Invalid upload intent.' });
+    if (!intentId) return res.status(400).json({ status: false, message: req.t('Invalid upload intent.') });
 
     const identity = await resolveUploadIdentity(req);
-    if (identity.error) return res.status(identity.error.status).json({ status: false, message: identity.error.message });
+    if (identity.error) return res.status(identity.error.status).json({ status: false, message: req.t(identity.error.message) });
     const db = await getDb();
     const intents = db.collection('upload_intents');
     const intent = await intents.findOne({ _id: intentId });
-    if (!intent) return res.status(404).json({ status: false, message: 'Upload intent not found or expired.' });
+    if (!intent) return res.status(404).json({ status: false, message: req.t('Upload intent not found or expired.') });
 
     if (intent.ownerId && (!identity.user || intent.ownerId.toString() !== identity.user._id.toString())) {
-      return res.status(403).json({ status: false, message: 'This upload belongs to a different account.' });
+      return res.status(403).json({ status: false, message: req.t('This upload belongs to a different account.') });
     }
     if (!intent.ownerId && identity.user) {
-      return res.status(403).json({ status: false, message: 'This upload belongs to a different account.' });
+      return res.status(403).json({ status: false, message: req.t('This upload belongs to a different account.') });
     }
 
     if (intent.status === 'completed' || intent.status === 'completing') {
@@ -1647,12 +1690,12 @@ app.post('/api/files', requireSameOrigin, uploadRateLimit, async (req, res, next
       if (intent.status === 'completed') throw new Error('Completed upload is missing its metadata record.');
     }
     if (intent.status !== 'pending' || intent.expiresAt <= new Date()) {
-      return res.status(409).json({ status: false, message: 'Upload intent is no longer active.' });
+      return res.status(409).json({ status: false, message: req.t('Upload intent is no longer active.') });
     }
 
     const user = identity.user;
     if (intent.expiresIn === 'never' && (!user || !isPaidPermissionActive(user))) {
-      return res.status(403).json({ status: false, message: 'Permanent storage permission is not active.' });
+      return res.status(403).json({ status: false, message: req.t('Permanent storage permission is not active.') });
     }
 
     const claim = await intents.updateOne(
@@ -1660,7 +1703,7 @@ app.post('/api/files', requireSameOrigin, uploadRateLimit, async (req, res, next
       { $set: { status: 'completing', updatedAt: new Date() } }
     );
     if (claim.modifiedCount !== 1) {
-      return res.status(409).json({ status: false, message: 'Upload is already being completed.' });
+      return res.status(409).json({ status: false, message: req.t('Upload is already being completed.') });
     }
 
     let classBReserved;
@@ -1680,7 +1723,7 @@ app.post('/api/files', requireSameOrigin, uploadRateLimit, async (req, res, next
       );
       return res.status(429).json({
         status: false,
-        message: 'File verification is paused at the monthly R2 operation safety limit.',
+        message: req.t('File verification is paused at the monthly R2 operation safety limit.'),
       });
     }
 
@@ -1690,7 +1733,7 @@ app.post('/api/files', requireSameOrigin, uploadRateLimit, async (req, res, next
     } catch (error) {
       await intents.updateOne({ _id: intentId, status: 'completing' }, { $set: { status: 'pending' } });
       if (error.name === 'NotFound' || error.name === 'NoSuchKey' || error.$metadata?.httpStatusCode === 404) {
-        return res.status(400).json({ status: false, message: 'The file has not reached R2 yet.' });
+        return res.status(400).json({ status: false, message: req.t('The file has not reached R2 yet.') });
       }
       throw error;
     }
@@ -1704,7 +1747,7 @@ app.post('/api/files', requireSameOrigin, uploadRateLimit, async (req, res, next
       );
       if (intent.ownerId) await releaseUserStorage(intent.ownerId, intent.size);
       await releaseR2Storage(db, intent.size);
-      return res.status(400).json({ status: false, message: 'Uploaded file size or content type did not match the request.' });
+      return res.status(400).json({ status: false, message: req.t('Uploaded file size or content type did not match the request.') });
     }
 
     const dbExpiration = EXPIRATION_OPTIONS[intent.expiresIn].milliseconds;

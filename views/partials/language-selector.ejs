@@ -1,0 +1,64 @@
+<style>
+  .site-language {
+    position: fixed;
+    z-index: 10;
+    top: 0.75rem;
+    right: 0.75rem;
+    padding: 0.4rem;
+    border: 1px solid #8c57c5;
+    background: rgba(16, 19, 47, 0.97);
+    color: #d7c8fa;
+    font: 0.75rem "Courier New", monospace;
+  }
+
+  .site-language form {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .site-language select,
+  .site-language button {
+    padding: 0.35rem;
+    border: 1px solid #8c57c5;
+    border-radius: 0;
+    background: #101126;
+    color: #f5f2ff;
+    font: inherit;
+  }
+
+  .site-language button {
+    border-color: #8cff9b;
+    color: #8cff9b;
+    cursor: pointer;
+  }
+
+  .site-language :focus-visible {
+    outline: 2px solid #8cff9b;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 480px) {
+    .site-language {
+      top: 0.4rem;
+      right: 0.4rem;
+      font-size: 0.68rem;
+    }
+
+    .site-language label {
+      display: none;
+    }
+  }
+</style>
+<div class="site-language">
+  <form action="/language" method="post">
+    <input type="hidden" name="returnTo" value="<%= languageReturnPath %>">
+    <label for="site-language"><%= t('Language') %></label>
+    <select id="site-language" name="locale">
+      <option value="auto" <%= languagePreference === 'auto' ? 'selected' : '' %>><%= t('Automatic') %></option>
+      <option value="es" <%= languagePreference === 'es' ? 'selected' : '' %>>Español</option>
+      <option value="en" <%= languagePreference === 'en' ? 'selected' : '' %>>English</option>
+    </select>
+    <button type="submit"><%= t('Apply') %></button>
+  </form>
+</div>

@@ -1,28 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<%= locale %>">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10132f">
-  <title>Sign in | Husky_dev CDN</title>
+  <title><%= t('Sign in') %> | Husky_dev CDN</title>
   <link rel="stylesheet" href="/assets/css/style2.css">
 </head>
 <body>
+  <%- include('partials/language-selector') %>
   <main class="upload-area auth-area">
-    <h1>Sign in</h1>
+    <h1><%= t('Sign in') %></h1>
     <% if (error) { %><p class="form-message form-message--error"><%= error %></p><% } %>
-    <% if (reset) { %><p class="form-message">Your password has been changed. Sign in with your new password.</p><% } %>
+    <% if (reset) { %><p class="form-message"><%= t('Your password has been changed. Sign in with your new password.') %></p><% } %>
     <form action="/login" method="post" class="auth-form">
       <input type="hidden" name="next" value="<%= next %>">
-      <label for="email">Email</label>
+      <label for="email"><%= t('Email') %></label>
       <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
-      <label for="password">Password</label>
+      <label for="password"><%= t('Password') %></label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <button class="upload-btn" type="submit">Sign in</button>
+      <button class="upload-btn" type="submit"><%= t('Sign in') %></button>
     </form>
-    <p class="account-status"><a href="/forgot-password">Forgot your password?</a></p>
-    <p class="account-status">No account? <a href="/register<%= next ? '?next=permanent' : '' %>">Create one</a></p>
-    <p><a class="account-link" href="/">Back to home</a></p>
+    <p class="account-status"><a href="/forgot-password"><%= t('Forgot your password?') %></a></p>
+    <p class="account-status"><%= t('No account?') %> <a href="/register<%= next ? '?next=permanent' : '' %>"><%= t('Create account') %></a></p>
+    <p><a class="account-link" href="/"><%= t('Back to home') %></a></p>
   </main>
 </body>
 </html>
